@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 3.2.0 (2026-11-30)
 
 - Added: `/aether-wfl:pr` can notify a reviewer webhook after it creates a new PR/MR. It POSTs `project`, `mr_url`, `title`, `source_branch` and `target_branch` as JSON to the URL in `AETHER_PR_NOTIFY_WEBHOOK`, or the first line of `~/.config/aether-wfl/pr-notify-webhook`. Unset: skipped. It never runs for an existing PR/MR, and a failed notification does not fail the skill.
 
