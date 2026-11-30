@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- Added: `/aether-wfl:pr` can notify a reviewer webhook after it creates a new PR/MR. It POSTs `project`, `mr_url`, `title`, `source_branch` and `target_branch` as JSON to the URL in `AETHER_PR_NOTIFY_WEBHOOK`, or the first line of `~/.config/aether-wfl/pr-notify-webhook`. Unset: skipped. It never runs for an existing PR/MR, and a failed notification does not fail the skill.
+
 ## 3.1.1
 
 - Fixed: `/aether-wfl:plan-change` recorded the current branch as the plan's `base`, so a plan made on a feature branch always hit step 12's "on the base branch" gate. `base` is now the branch the change merges into (from `preflight/find-base.sh`, or asked once), with its merge-base sha.
