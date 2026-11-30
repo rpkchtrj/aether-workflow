@@ -18,7 +18,7 @@ Eight skills. Each is run as `/aether-wfl:<name>`.
 | `preflight` | Reviews a change before merge for what breaks, what drifts from the plan and what fits poorly. Reports only. |
 | `codemap` | Builds a compact map of the codebase at `.plans/CODEMAP.md` so agents find things without exploring. |
 | `pull` | Previews merging one branch into another without touching the target. Merges locally only if you say yes. |
-| `pr` | Opens a PR (`gh`) or MR (`glab`) for a feature branch after the same merge preview. |
+| `pr` | Opens a PR (`gh`) or MR (`glab`) for a feature branch after the same merge preview. Can notify a reviewer webhook (see [Configuration](#configuration)). |
 | `security-audit` | Security review of a codebase. Vendored from Cloudflare's security-audit-skill. |
 | `dead-code` | Finds unused code with evidence for each item. Reports only; deletes nothing. |
 | `diagnosing-bugs` | A diagnosis loop for hard bugs. Vendored from Matt Pocock's skills. |
@@ -45,6 +45,21 @@ Pieces that need `install.sh`:
 - jq
 - python3, for `ctx`
 - `gh` or `glab`, for `/aether-wfl:pr`
+
+## Configuration
+
+`/aether-wfl:pr` can notify a reviewer webhook once it has created a new PR/MR (not when one already existed). Set the URL in one of:
+
+- the env var `AETHER_PR_NOTIFY_WEBHOOK`, which wins, or
+- the first line of `~/.config/aether-wfl/pr-notify-webhook`.
+
+Neither set: no notification. The URL works as a secret: keep it out of repos and shell history (prefer the file, `chmod 600`). The skill POSTs JSON with `curl` and `jq`:
+
+```json
+{"project": "<main checkout dir name>", "mr_url": "<PR/MR URL>", "title": "<title>", "source_branch": "<feat>", "target_branch": "<target>"}
+```
+
+It reports `Reviewer notified` on a 2xx, else `Reviewer notification failed (HTTP <code>)`. A failure never fails the skill or touches the PR/MR.
 
 ## Install
 

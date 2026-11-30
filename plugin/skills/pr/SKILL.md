@@ -1,6 +1,6 @@
 ---
 name: pr
-description: Open a PR/MR for a feature branch after merging the target into it safely. Runs the /aether-wfl:pull check (target into feature), merges and pushes the feature branch only on the user's yes, writes the body with mattpocock-skills:pr including a Merge Danger section, creates the PR (gh) or MR (glab) and returns the link. Use when the user says "/aether-wfl:pr feat -> target" or "open a PR for X into Y". Never pushes the target, never force-pushes, never auto-merges the PR.
+description: Open a PR/MR for a feature branch after merging the target into it safely. Runs the /aether-wfl:pull check (target into feature), merges and pushes the feature branch only on the user's yes, writes the body with mattpocock-skills:pr including a Merge Danger section, creates the PR (gh) or MR (glab), optionally notifies a reviewer webhook, and returns the link. Use when the user says "/aether-wfl:pr feat -> target" or "open a PR for X into Y". Never pushes the target, never force-pushes, never auto-merges the PR.
 disable-model-invocation: true
 model: sonnet
 argument-hint: "<feat> -> <target> [--no-run]"
@@ -11,6 +11,8 @@ argument-hint: "<feat> -> <target> [--no-run]"
 `/aether-wfl:pr feat/x -> staging`: check that `staging` merges cleanly into `feat/x`, merge it on the user's yes, push `feat/x`, open the PR/MR, return the link.
 
 Non-goals: auto-merging the PR, creating branches, reviewers, labels.
+
+Optional: after a new PR/MR is created, step 6 notifies a reviewer webhook. Configure it with the env var `AETHER_PR_NOTIFY_WEBHOOK`, or put the URL on the first line of `~/.config/aether-wfl/pr-notify-webhook`. The env var wins. Unset: no notification. The URL is a secret: never print, log or commit it.
 
 ## 1. Check (reuse the pull skill)
 
@@ -61,6 +63,18 @@ Before creating, look for one for `<feat> -> <target>`:
 
 Found: do not create a second. Show its link and ask whether to update its body. On yes: `gh pr edit <number> --body-file '<gd>/wfl-pr-body.md'` or `glab mr update <id> --description "$(cat '<gd>/wfl-pr-body.md')"`. On no: just return the link.
 
-## 6. Finish
+## 6. Notify
+
+Only when step 4 created a new PR/MR in this run (not when step 5 found one, updated or not), and only once. Run it before step 7 removes the title file. `<mr_url>` is the PR/MR web URL that step 4 printed; it is its own single-quoted argument, like a branch name.
+
+Run this block as it is, filling only `<mr_url>`, `<feat>`, `<target>` and `<gd>`. Never echo, print or log `$url`, never put the URL itself in a command, never add `-v` or `set -x`:
+
+```sh
+url=${AETHER_PR_NOTIFY_WEBHOOK:-}; nf="$HOME/.config/aether-wfl/pr-notify-webhook"; if [ -z "$url" ] && [ -r "$nf" ]; then url=$(head -n 1 "$nf" | tr -d ' \t\r'); fi; if [ -z "$url" ]; then echo "Reviewer notification not configured"; else proj=$(basename "$(dirname "$(git rev-parse --path-format=absolute --git-common-dir)")"); body=$(jq -n --arg project "$proj" --arg mr_url '<mr_url>' --arg title "$(cat '<gd>/wfl-pr-title.txt')" --arg source_branch '<feat>' --arg target_branch '<target>' '{project: $project, mr_url: $mr_url, title: $title, source_branch: $source_branch, target_branch: $target_branch}'); code=$(curl -sS -o /dev/null -w '%{http_code}' --max-time 10 -X POST -H 'Content-Type: application/json' --data-binary "$body" "$url" 2>/dev/null) || true; case "$code" in 2??) echo "Reviewer notified" ;; *) echo "Reviewer notification failed (HTTP ${code:-000})" ;; esac; fi
+```
+
+Report its one output line. A failed notification never fails the skill, is not retried, and never touches the PR/MR. curl's stderr is discarded because its errors can name the host.
+
+## 7. Finish
 
 Remove `<gd>/wfl-pr-body.md` and `<gd>/wfl-pr-title.txt`. Return the PR/MR link, the merge commit sha, and that only `<feat>` was pushed.
