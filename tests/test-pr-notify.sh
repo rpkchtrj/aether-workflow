@@ -35,6 +35,7 @@ class H(http.server.BaseHTTPRequestHandler):
         n = int(self.headers.get("Content-Length", 0))
         open(out + ".body", "wb").write(self.rfile.read(n))
         open(out + ".ctype", "w").write(self.headers.get("Content-Type", ""))
+        open(out + ".path", "w").write(self.path)
         open(out, "a").write("POST\n")
         self.send_response(int(open(status_file).read()))
         self.end_headers()
@@ -48,8 +49,19 @@ python3 -I "$W/listen.py" "$W/req" "$W/status" "$W/port" & LPID=$!
 for _ in $(seq 50); do [ -s "$W/port" ] && break; sleep 0.1; done
 URL="http://127.0.0.1:$(cat "$W/port")/hook"
 
+# curl shim: records its argv and stdin, then runs the real curl with that stdin.
+REAL_CURL=$(command -v curl)
+mkdir -p "$W/shim"
+cat >"$W/shim/curl" <<SHIM
+#!/bin/sh
+for a in "\$@"; do printf '%s\n' "\$a"; done >>"$W/curl.argv"
+cat >"$W/curl.stdin"
+exec "$REAL_CURL" "\$@" <"$W/curl.stdin"
+SHIM
+chmod +x "$W/shim/curl"
+
 run() { # $1 = shell; env passed by caller
-  (cd "$W/main" && HOME="$W/home" "$1" -c "$snip" 2>&1)
+  (cd "$W/main" && HOME="$W/home" PATH="$W/shim:$PATH" "$1" -c "$snip" 2>&1)
 }
 
 # 1. Neither env var nor file: skip.
@@ -63,7 +75,7 @@ fi
 # 2. Env var set: exact JSON, 2xx, URL not printed.
 for sh in sh zsh; do
   command -v "$sh" >/dev/null || continue
-  rm -f "$W/req"
+  rm -f "$W/req" "$W/curl.argv"
   out=$(AETHER_PR_NOTIFY_WEBHOOK="$URL" run "$sh")
   want=$(jq -cn --arg p main --arg t "$(cat "$W/gd/wfl-pr-title.txt")" \
     '{project: $p, mr_url: "https://github.com/o/r/pull/7", title: $t, source_branch: "feat/x", target_branch: "main"}')
@@ -76,7 +88,22 @@ for sh in sh zsh; do
     nok T13 "$sh: env var: out='$out' ctype='$ctype' body='$got'"
   fi
   case $out in *127.0.0.1*) nok T13 "$sh: output contains the URL" ;; esac
+  if [ -s "$W/curl.argv" ] && ! grep -qF "127.0.0.1" "$W/curl.argv" &&
+     grep -qxF -- '-K' "$W/curl.argv" && grep -qxF -- "url = \"$URL\"" "$W/curl.stdin"; then
+    ok T13 "$sh: URL only in curl's stdin config, not its argv"
+  else
+    nok T13 "$sh: URL handling: argv=[$(tr '\n' ' ' <"$W/curl.argv" 2>/dev/null)]"
+  fi
 done
+# URL with a double quote and a backslash survives curl config quoting.
+rm -f "$W/req"
+out=$(AETHER_PR_NOTIFY_WEBHOOK="$URL?q=a\"b\\c" run sh)
+if [ "$out" = "Reviewer notified" ] && [ "$(cat "$W/req.path")" = '/hook?q=a"b\c' ]; then
+  ok T13 "URL with \" and \\ is escaped for curl config"
+else
+  nok T13 "escaping: out='$out' path='$(cat "$W/req.path" 2>/dev/null)'"
+fi
+
 [ -e "$W/pwned" ] && nok T13 "hostile title ran shell" || ok T13 "hostile title did not run shell"
 
 # 3. File only (first line), non-2xx reported.
