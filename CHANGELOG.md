@@ -1,5 +1,14 @@
 # Changelog
 
+## 4.0.0 (2026-12-17)
+
+**Breaking:** plans written in the old format (Definition of done, slices, Allowed files) do not fit the new preflight Plan lens; finish or re-plan in-progress work.
+
+- **Changed:** `/aether-wfl:plan-change` has three modes. **Short** gives a one-line implementer brief and no plan file. **Substantial** writes a lean plan: intent, acceptance criteria, approach (reuse / extend / new), files, a blast-radius map in new colours, and security. **Large** splits the plan into small units, each built by a Sonnet Orca worker in its own worktree. Implementers get a brief built from the plan (`brief.md`) with only their unit's part, and run `/ponytail` first. Removed: Definition of done table, test-scenario tables, slices, per-row Review cells, Done report, DoD worker, final-check worker.
+- **Added:** every feature plan has an **Observability** section that is always asked at the gate. It proposes logs, metrics, traces and alerts in the codebase's existing stack and style, and preflight checks them. An agent selection matrix picks the setup: explore first for an unfamiliar module, parallel read-only explorers, and an independent security reviewer for security-sensitive changes.
+- **Changed:** after implementing, the session runs drift, typecheck, lint and tests itself. Then one preflight and one fix round, down from up to 3 runs. A fixed security finding is shown to the user as a diff.
+- **Changed:** `/aether-wfl:preflight` is read-only. It runs no code, builds no throwaway worktree, and no longer re-runs Done report evidence. Its lenses are Breaks, Plan (drift and acceptance criteria) and Fit (reuse, lean, SOLID, coupling, patterns, unchanged).
+
 ## 3.2.0 (2026-11-30)
 
 - Added: `/aether-wfl:pr` can notify a reviewer webhook after it creates a new PR/MR. It POSTs `project`, `mr_url`, `title`, `source_branch` and `target_branch` as JSON to the URL in `AETHER_PR_NOTIFY_WEBHOOK`, or the first line of `~/.config/aether-wfl/pr-notify-webhook`. Unset: skipped. It never runs for an existing PR/MR, and a failed notification does not fail the skill.
