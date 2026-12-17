@@ -1,6 +1,8 @@
 # Changelog
 
-## Unreleased
+## 4.0.0 (2026-12-17)
+
+**Breaking:** plans written in the old format (Definition of done, slices, Allowed files) do not fit the new preflight Plan lens; finish or re-plan in-progress work.
 
 - **Changed:** `/aether-wfl:plan-change` has three modes. **Short** gives a one-line implementer brief and no plan file. **Substantial** writes a lean plan: intent, acceptance criteria, approach (reuse / extend / new), files, a blast-radius map in new colours, and security. **Large** splits the plan into small units, each built by a Sonnet Orca worker in its own worktree. Implementers get a brief built from the plan (`brief.md`) with only their unit's part, and run `/ponytail` first. Removed: Definition of done table, test-scenario tables, slices, per-row Review cells, Done report, DoD worker, final-check worker.
 - **Added:** every feature plan has an **Observability** section that is always asked at the gate. It proposes logs, metrics, traces and alerts in the codebase's existing stack and style, and preflight checks them. An agent selection matrix picks the setup: explore first for an unfamiliar module, parallel read-only explorers, and an independent security reviewer for security-sensitive changes.
