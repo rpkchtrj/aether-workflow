@@ -14,14 +14,18 @@ This is the day-to-day flow the `aether-wfl` plugin supports. Every command belo
 
 ## A. Feature
 
-1. `/aether-wfl:plan-change <task or ticket>`, in normal mode (runs on Opus).
+1. `/aether-wfl:plan-change <task or ticket>`, in normal mode (runs on Opus). It picks a mode and says why; you can override:
+   - **short**: one module, no new interface or trust boundary. You get a one-line implementer brief, no plan file. On your OK a Sonnet subagent implements it and the session runs the tests.
+   - **substantial**: a lean plan in `.plans/<slug>.md`: intent, acceptance criteria, approach (reuse / extend / new), files, blast-radius map, security findings, observability (always asked; in the codebase's existing Datadog / Grafana / logging style).
+   It also picks the agent setup from a matrix: explore first for an unfamiliar module, parallel read-only explorers for independent investigations, and a separate Opus security reviewer for security-sensitive changes.
+   - **large**: a multi-ticket feature (e.g. a checkout flow). The same plan, split into small units (~150 net lines each).
 2. Answer all decisions in one reply, then approve.
 3. Work on a feature branch, or in a git worktree if you use them (`git worktree add ../<repo>-<feature> -b <feature>`). Implementation stops if you are on the repo's default branch or the plan's base branch.
    After approval, `/aether-wfl:plan-change` asks once: "Implement now?"
-4. On yes, it runs the plan in waves with Sonnet workers: slices in dependency order, independent ones in parallel. Each wave is one commit on the branch. A worker that needs something outside the plan stops the run until you amend, reject or replan.
-5. After the last wave, one check for drift from the plan and a full test run. Then an Opus preflight, at most 3 runs in total, with one Sonnet fixer between runs. It fixes only the must-fixes that are auto-fixable. It stops and asks you on security findings, drift, test-expectation changes and anything outside the plan.
-6. With no must-fix left, it waits for your review. When you say done, it runs the Definition of done checks (asking you for the manual ones), writes the plan summary and its `INDEX.md` line in `.decisions/`, and sets the plan to `done`.
-   On no, resume later with `/aether-wfl:plan-change <plan>` and say "implement". Or revise the plan first: write `change:` in the Review cells and approve again. You can also implement slice by slice yourself: "implement slice N of `.plans/<slug>.md`".
+4. On yes, implementers get a **brief** built from the plan (templates in `plugin/skills/plan-change/brief.md`), never the whole plan, and run `/ponytail` first. Substantial: one Sonnet subagent. Large: one Sonnet Orca worker per unit, each in its own worktree, each told only its own unit's part of the plan; units run in waves and are merged into the feature branch. A worker that needs something outside its brief stops the run until you decide.
+5. The session checks for drift and runs typecheck, lint and tests itself, then commits. Then one read-only Opus preflight and one Sonnet fix round. It asks you about security findings, drift and anything outside the plan; for a fixed security finding it shows you the fix diff.
+6. When you review and say done, it maps each acceptance criterion to a passing test, writes the plan summary and its `INDEX.md` line in `.decisions/`, and sets the plan to `done`.
+   On no, resume later with `/aether-wfl:plan-change <plan>` and say "implement", or revise the plan first with `Review: change: <what>` lines.
 7. A separate `/aether-wfl:preflight` is then only needed if you implemented by hand. Fix the security section and must-fix items; decide on any drift.
 8. If the branch has to be merged into another one, preview it first with `/aether-wfl:pull <source> into <target>`. It tests the merge without touching the target and reports conflicts and clean merges that change behaviour. It merges locally only if you say yes, and never pushes. To open a PR or MR, use `/aether-wfl:pr <feature> -> <target>`. It runs the same preview, merges the target into your feature branch and pushes that branch only on your yes, then creates the PR (`gh`) or MR (`glab`) and returns the link. Neither pushes the target or merges the PR.
 9. Merge.

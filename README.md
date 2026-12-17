@@ -14,8 +14,8 @@ Eight skills. Each is run as `/aether-wfl:<name>`.
 
 | Skill | What it does |
 |---|---|
-| `plan-change` | Plans a change before any code: definition of done, reuse, security findings, tests, slices. Stops for your approval, then can implement it in waves. |
-| `preflight` | Reviews a change before merge for what breaks, what drifts from the plan and what fits poorly. Reports only. |
+| `plan-change` | Plans a change before any code, in short, substantial or large mode: intent, acceptance criteria, reuse, files, blast radius, security. Stops for your approval, then implements from per-worker briefs (Orca worktrees for large features), with one preflight and one fix round. |
+| `preflight` | Reviews a change before merge for what breaks, what drifts from the plan and what fits poorly. Read-only; runs no code. |
 | `codemap` | Builds a compact map of the codebase at `.plans/CODEMAP.md` so agents find things without exploring. |
 | `pull` | Previews merging one branch into another without touching the target. Merges locally only if you say yes. |
 | `pr` | Opens a PR (`gh`) or MR (`glab`) for a feature branch after the same merge preview. Can notify a reviewer webhook (see [Configuration](#configuration)). |
