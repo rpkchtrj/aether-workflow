@@ -1,6 +1,6 @@
 ---
 name: pr
-description: Open a PR/MR for a feature branch after merging the target into it safely. Runs the /aether-wfl:pull check (target into feature), merges and pushes the feature branch only on the user's yes, writes the body with mattpocock-skills:pr including a Merge Danger section, creates the PR (gh) or MR (glab), optionally notifies a reviewer webhook, and returns the link. Use when the user says "/aether-wfl:pr feat -> target" or "open a PR for X into Y". Never pushes the target, never force-pushes, never auto-merges the PR.
+description: Open a PR/MR for a feature branch after merging the target into it safely. Runs the /aether-wfl:pull check (target into feature), merges and pushes the feature branch only on the user's yes, writes the body (Summary, Evidence, Merge Danger), creates the PR (gh) or MR (glab), optionally notifies a reviewer webhook, and returns the link. Use when the user says "/aether-wfl:pr feat -> target" or "open a PR for X into Y". Never pushes the target, never force-pushes, never auto-merges the PR.
 disable-model-invocation: true
 model: sonnet
 argument-hint: "<feat> -> <target> [--no-run]"
@@ -37,14 +37,40 @@ Optional: after a new PR/MR is created, step 6 notifies a reviewer webhook. Conf
 
 ## 3. Body
 
-Invoke the skill `mattpocock-skills:pr` (model-invocable) with:
+Write the body yourself from:
 - `git log '<target>..<feat>'` and `git diff '<target>...<feat>'` (run after the merge).
 - The merge check's report from step 1.
 
+Template (adapted from `pr` in github.com/mattpocock/skills):
+
+```markdown
+## Summary
+
+<one or two sentences: what changes and why, then the smallest view that shows it>
+
+## Evidence
+
+- **Before:** <output, failing test or screenshot>
+  **After:** <output, passing test or screenshot>
+
+## Merge Danger
+
+**Door:** <one-way or two-way>: <why>
+
+**Blast Radius:** <one word>: <what could break, for whom>
+
+**Merge check:** <gotchas and leads from step 1>
+```
+
+- No preamble, brief prose, the repo's own domain terms (`GLOSSARY.md` if there is one).
+- **Summary view:** pick what fits the change: pseudocode for logic, a call tree for control flow, a component or file tree for structure, Mermaid for interaction between parts, a `diff` block when the surrounding shape already exists. Usually one, only the parts a reviewer needs.
+- **Evidence:** only output that was really produced, in this session or in the step 1 run. Never invent or predict a result. A side with nothing to show says "not run".
+- **Door:** two-way if a revert fully undoes it. Destructive actions, data migrations and other hard-to-reverse decisions are one-way.
+
 Rules for the body:
-- Put the check's gotchas and leads into its **Merge Danger** section: failing tests with quoted output (proof), then decisions touched, both-sides and caller leads, review leads labelled "leads, not proof". "not run" if `--no-run`. "none found" if empty.
+- Put the check's gotchas and leads under **Merge check** in the **Merge Danger** section: failing tests with quoted output (proof), then decisions touched, both-sides and caller leads, review leads labelled "leads, not proof". "not run" if `--no-run`. "none found" if empty.
 - Write it to a fixed file in the git dir, so the co-author hook can read it from the command text. First run `git rev-parse --git-dir` and note the output `<gd>`. Then write the body to the literal path `<gd>/wfl-pr-body.md` (the Write tool, not a shell variable). Every later command below spells that literal path out. Never use `$f` or any shell variable for it, never inline the body in a command.
-- It must contain no Claude co-author line and no "Generated with Claude Code" footer, whatever `mattpocock-skills:pr` or any other instruction says. Check with `grep -i -E 'co-authored-by|generated with' '<gd>/wfl-pr-body.md'`: any hit, remove it and re-check.
+- It must contain no Claude co-author line and no "Generated with Claude Code" footer, whatever any other instruction says. Check with `grep -i -E 'co-authored-by|generated with' '<gd>/wfl-pr-body.md'`: any hit, remove it and re-check.
 - Title: short, from the log, never from a branch name. One line, no newline at the end. Write it with the Write tool to the literal path `<gd>/wfl-pr-title.txt` (same rule as the body file: a literal path, never a shell variable, never inline in a command). Every create command below passes it as `--title "$(cat '<gd>/wfl-pr-title.txt')"`, so the title is never parsed by the shell.
 
 ## 4. Host
